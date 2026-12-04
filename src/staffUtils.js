@@ -186,19 +186,26 @@ values (
 -- ==========================================================
 -- 4. គោលការណ៍លុបរូបភាពចាស់លើសពី ៧ថ្ងៃ ដោយស្វ័យប្រវត្តិ (Storage & Data Cleanup)
 -- ==========================================================
+-- អនុញ្ញាតឱ្យកម្មវិធីលុបរូបភាពចំការចាស់ៗចេញពី Storage Bucket 'visit-photos' (រក្សាទុករូប Profile ក្នុង staff/)
+drop policy if exists "Allow delete expired visit photos" on storage.objects;
+create policy "Allow delete expired visit photos"
+  on storage.objects for delete
+  using (bucket_id = 'visit-photos' and (name like 'visits/%' or name like 'converted/%'));
+
 create or replace function cleanup_old_visit_photos()
 returns void as $$
 begin
-  -- លុប references ក្នុង field_visits
+  -- លុប references ក្នុង field_visits (text[])
   update field_visits
-  set photos = '[]'::jsonb
-  where (visit_date < now() - interval '7 days' or created_at < now() - interval '7 days')
+  set photos = '{}'::text[]
+  where coalesce(visit_date, created_at) < now() - interval '7 days'
     and photos is not null
-    and jsonb_array_length(photos) > 0;
+    and coalesce(array_length(photos, 1), 0) > 0;
 
-  -- លុប Object រូបភាពក្នុង Supabase Storage
+  -- លុប Object រូបភាពចំការក្នុង Supabase Storage (រក្សាទុក staff/)
   delete from storage.objects
   where bucket_id = 'visit-photos'
+    and (name like 'visits/%' or name like 'converted/%')
     and created_at < now() - interval '7 days';
 end;
 $$ language plpgsql security definer;

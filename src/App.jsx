@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from './supabase';
 import { Plus, Map, ClipboardList, Users, RefreshCw, Sprout, ShieldCheck, LogOut, User, BarChart3, Database, PhoneCall } from 'lucide-react';
 import BackupRestoreModal from './components/BackupRestoreModal';
@@ -16,7 +16,7 @@ import EditProfileModal from './components/EditProfileModal';
 import CallList from './components/CallList';
 import NewCallModal from './components/NewCallModal';
 import { getStaffList, hasPermission, getStaffPhotoUrl } from './staffUtils';
-import { deleteVisitPhotosFromStorage, cleanupExpiredVisitPhotos } from './imageUtils';
+import { deleteVisitPhotosFromStorage, cleanupExpiredVisitPhotos, isVisitPhotoExpired } from './imageUtils';
 import { fetchCustomerCalls } from './callUtils';
 
 export default function App() {
@@ -77,6 +77,9 @@ export default function App() {
     }
   }, [visits, customers, staffList]);
 
+  const cleanupRunningRef = useRef(false);
+  const sessionExpiredCheckedRef = useRef(false);
+
   useEffect(() => {
     if (currentUser) {
       fetchAll();
@@ -84,21 +87,40 @@ export default function App() {
     }
   }, [currentUser]);
 
-  // Automatic background photo cleanup: deletes photos > 7 days old (throttled to once every 12 hours)
-  const triggerAutoCleanup = async () => {
+  // Safety check: if loaded visits still contain any expired photos (> 7 days), run cleanup immediately
+  useEffect(() => {
+    if (!currentUser || visits.length === 0 || sessionExpiredCheckedRef.current) return;
+    const hasExpiredPhotos = visits.some(
+      v => Array.isArray(v.photos) && v.photos.length > 0 && isVisitPhotoExpired(v.visit_date || v.created_at, 7)
+    );
+    if (hasExpiredPhotos) {
+      sessionExpiredCheckedRef.current = true;
+      triggerAutoCleanup(true);
+    }
+  }, [currentUser, visits]);
+
+  // Automatic background photo cleanup: deletes photos > 7 days old (throttled to once every 12 hours unless expired photos are seen)
+  const triggerAutoCleanup = async (force = false) => {
+    if (cleanupRunningRef.current) return;
+    cleanupRunningRef.current = true;
     try {
-      const lastCheck = localStorage.getItem('sremeas_last_photo_cleanup');
+      const CLEANUP_KEY = 'sremeas_last_photo_cleanup_v2';
+      const lastCheck = localStorage.getItem(CLEANUP_KEY);
       const now = Date.now();
-      if (!lastCheck || (now - parseInt(lastCheck, 10)) > 43200000) {
+      if (force || !lastCheck || (now - parseInt(lastCheck, 10)) > 43200000) {
         const res = await cleanupExpiredVisitPhotos(supabase, 7);
-        localStorage.setItem('sremeas_last_photo_cleanup', now.toString());
-        if (res.photosDeleted > 0) {
+        if (res.success) {
+          localStorage.setItem(CLEANUP_KEY, now.toString());
+        }
+        if (res.visitsCleaned > 0 || res.photosDeleted > 0) {
           console.log(`[AutoCleanup] Cleaned up ${res.photosDeleted} photos from ${res.visitsCleaned} visits (> 7 days).`);
           fetchVisits();
         }
       }
     } catch (e) {
       console.warn("Auto cleanup notice:", e);
+    } finally {
+      cleanupRunningRef.current = false;
     }
   };
 

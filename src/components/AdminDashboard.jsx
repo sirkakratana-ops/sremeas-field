@@ -478,7 +478,11 @@ export default function AdminDashboard({ currentUser, onStaffListChanged, visits
     try {
       const res = await cleanupExpiredVisitPhotos(supabase, 7);
       if (res.success) {
-        setCleanupMessage(`បានសម្អាតដោយជោគជ័យ! រូបភាពចំនួន ${res.photosDeleted} សន្លឹក ត្រូវបានលុបចេញពី Cloud Storage។`);
+        if (res.storageRlsBlocked) {
+          setCleanupMessage(`បានលុបរូបភាពចំនួន ${res.photosDeleted} សន្លឹកចេញពីទិន្នន័យកម្មវិធី (Database) រួចរាល់! (ចំណាំ៖ ដើម្បីលុប File រូបភាពចេញពី Storage Bucket ដោយស្វ័យប្រវត្តិ សូមចុចចម្លង និង Run កូដ SQL Policy ក្នុង Supabase SQL Editor)`);
+        } else {
+          setCleanupMessage(`បានសម្អាតដោយជោគជ័យ! រូបភាពចំនួន ${res.photosDeleted} សន្លឹក (${res.storageFilesDeleted ?? res.photosDeleted} Files ក្នុង Storage) ត្រូវបានលុបរួចរាល់។`);
+        }
         if (onRefreshVisits) onRefreshVisits();
       } else {
         alert("ការសម្អាតមិនបានជោគជ័យ: " + res.error);
