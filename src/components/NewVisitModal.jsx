@@ -273,7 +273,7 @@ export default function NewVisitModal({
   const [cropStatus, setCropStatus] = useState('');
   const [issuesIdentified, setIssuesIdentified] = useState('');
   const [productsRecommended, setProductsRecommended] = useState('');
-  const [farmerHistory, setFarmerHistory] = useState('');
+  const [farmerHistory, setFarmerHistory] = useState('ស្រែមាស');
   const [notes, setNotes] = useState('');
 
   // Photos
@@ -356,7 +356,7 @@ export default function NewVisitModal({
 
       let rawNotes = cleanNotesText(duplicateFrom.notes || '');
       let extractedHistory = extractFarmerHistory(duplicateFrom);
-      setFarmerHistory(extractedHistory || '');
+      setFarmerHistory(extractedHistory || 'ស្រែមាស');
       setNotes(rawNotes);
       setVisitDate(getLocalDateString(new Date()));
       setExistingPhotos([]);
@@ -444,7 +444,7 @@ export default function NewVisitModal({
       setIssuesIdentified('');
       setProductsRecommended('');
       setPurpose('');
-      setFarmerHistory('');
+      setFarmerHistory('ស្រែមាស');
       setNotes('');
       setVisitDate(getLocalDateString(new Date()));
       setExistingPhotos([]);
